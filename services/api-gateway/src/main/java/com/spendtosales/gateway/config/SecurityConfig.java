@@ -16,7 +16,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeExchange(exchange -> exchange
                         // anyone can register and log in
-                        .pathMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .pathMatchers("/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         // all other actions need a valid token
                         .anyExchange().authenticated()
                 )
