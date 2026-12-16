@@ -34,10 +34,26 @@ public class UploadService {
         this.stagedRowRepository = stagedRowRepository;
     }
 
-    // either the upload and all its rows are saved together or nothing is saved
-    // to prevent inconsistencies
     @Transactional
     public UploadResponse upload(MultipartFile file, String dataType, UUID businessId, UUID userId) {
+        checkInput(file, dataType);
+
+        String text = readText(file);
+        CsvContent csv = parseCsv(text);
+        checkContent(csv);
+
+        Upload upload = saveUpload(file, dataType, businessId, userId, csv);
+        saveRows(upload, csv.rows());
+
+        return new UploadResponse(upload.getId(), dataType, upload.getFileName(),
+                csv.rows().size(), csv.headers(), preview(csv.rows()));
+    }
+
+    // the column names and all rows of a CSV file
+    private record CsvContent(List<String> headers, List<Map<String, String>> rows) {
+    }
+
+    private void checkInput(MultipartFile file, String dataType) {
         if (!DATA_TYPES.contains(dataType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "dataType must be AD_SPEND, SIGNUPS or SALES");
@@ -45,9 +61,9 @@ public class UploadService {
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The file is empty");
         }
+    }
 
-        String text = readText(file);
-
+    private CsvContent parseCsv(String text) {
         List<String> headers = new ArrayList<>();
         List<Map<String, String>> rows = new ArrayList<>();
 
@@ -66,38 +82,43 @@ public class UploadService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Could not read the file as CSV: " + e.getMessage());
         }
+        return new CsvContent(headers, rows);
+    }
 
+    private void checkContent(CsvContent csv) {
         // two columns with the same name would overwrite each other
-        if (new HashSet<>(headers).size() != headers.size()) {
+        if (new HashSet<>(csv.headers()).size() != csv.headers().size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Every column must have a different name");
         }
-
-        if (rows.isEmpty()) {
+        if (csv.rows().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The file has no rows");
         }
+    }
 
+    private Upload saveUpload(MultipartFile file, String dataType, UUID businessId, UUID userId, CsvContent csv) {
         Upload upload = new Upload(businessId, userId, dataType, file.getOriginalFilename(),
-                headers, rows.size());
-        upload = uploadRepository.save(upload);
+                csv.headers(), csv.rows().size());
+        return uploadRepository.save(upload);
+    }
 
+    private void saveRows(Upload upload, List<Map<String, String>> rows) {
         List<StagedRow> stagedRows = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             int rowNumber = i + 2; // row 1 is the header
             stagedRows.add(new StagedRow(upload.getId(), rowNumber, rows.get(i)));
         }
         stagedRowRepository.saveAll(stagedRows);
+    }
 
-        // show the first 5 rows so the owner can check the file looks right
-        List<Map<String, String>> preview = rows.subList(0, Math.min(5, rows.size()));
-
-        return new UploadResponse(upload.getId(), dataType, upload.getFileName(),
-                rows.size(), headers, preview);
+    // the first 5 rows, so the owner can check the file looks right
+    private List<Map<String, String>> preview(List<Map<String, String>> rows) {
+        return rows.subList(0, Math.min(5, rows.size()));
     }
 
     private String readText(MultipartFile file) {
         try {
             String text = new String(file.getBytes(), StandardCharsets.UTF_8);
-            // Excel sometimes puts an invisible character (BOM) at the start of the file
+            // Excel sometimes puts an invisible character at the start of the file
             if (text.startsWith("\uFEFF")) {
                 text = text.substring(1);
             }
