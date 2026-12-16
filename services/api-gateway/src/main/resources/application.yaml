@@ -9,19 +9,19 @@ spring:
             - id: identity-service
               uri: http://localhost:8081
               predicates:
-                - Path=/api/auth/**, /api/users/**, /api/businesses/**
+                - Path=/api/v1/auth/**, /api/v1/users/**, /api/v1/businesses/**
             - id: ingestion-service
               uri: http://localhost:8082
               predicates:
-                - Path=/api/uploads/**, /api/mapping-templates/**
+                - Path=/api/v1/uploads/**, /api/v1/mapping-templates/**
             - id: attribution-service
               uri: http://localhost:8083
               predicates:
-                - Path=/api/channels/**, /api/metrics/**, /api/matches/**, /api/simulator/**, /api/settings/**
+                - Path=/api/v1/channels/**, /api/v1/metrics/**, /api/v1/matches/**, /api/v1/simulator/**, /api/v1/settings/**
             - id: insights-service
               uri: http://localhost:8084
               predicates:
-                - Path=/api/insights/**
+                - Path=/api/v1/insights/**
   security:
     oauth2:
       resourceserver:
