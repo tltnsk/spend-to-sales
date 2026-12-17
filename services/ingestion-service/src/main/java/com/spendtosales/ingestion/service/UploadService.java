@@ -1,6 +1,7 @@
 package com.spendtosales.ingestion.service;
 
 import com.spendtosales.ingestion.dto.UploadResponse;
+import com.spendtosales.ingestion.dto.UploadSummary;
 import com.spendtosales.ingestion.entity.StagedRow;
 import com.spendtosales.ingestion.entity.Upload;
 import com.spendtosales.ingestion.repository.StagedRowRepository;
@@ -32,6 +33,28 @@ public class UploadService {
     public UploadService(UploadRepository uploadRepository, StagedRowRepository stagedRowRepository) {
         this.uploadRepository = uploadRepository;
         this.stagedRowRepository = stagedRowRepository;
+    }
+
+    // finds an upload, but only if it belongs to this business
+    public Upload findForBusiness(UUID uploadId, UUID businessId) {
+        Upload upload = uploadRepository.findById(uploadId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload not found"));
+        // another business's upload gets the same answer, so nobody can find out it exists
+        if (!upload.getBusinessId().equals(businessId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Upload not found");
+        }
+        return upload;
+    }
+
+    // all uploads of this business, newest first
+    public List<UploadSummary> list(UUID businessId) {
+        List<UploadSummary> result = new ArrayList<>();
+        for (Upload upload : uploadRepository.findByBusinessIdOrderByCreatedAtDesc(businessId)) {
+            result.add(new UploadSummary(upload.getId(), upload.getFileName(), upload.getDataType(),
+                    upload.getStatus(), upload.getTotalRows(), upload.getValidRows(),
+                    upload.getRejectedRows(), upload.getCreatedAt()));
+        }
+        return result;
     }
 
     @Transactional
