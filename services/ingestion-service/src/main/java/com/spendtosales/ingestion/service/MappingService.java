@@ -29,6 +29,15 @@ public class MappingService {
             "SALES", List.of("date", "amount", "email", "phone", "name", "orderId")
     );
 
+    // number of errors we send back, so the answer doesn't get huge
+    private static final int MAX_ERRORS = 20;
+
+    // the owner's choices
+    // so we don't pass four values to every method
+    private record Settings(Map<String, String> columns, String dateFormat,
+                            String decimalSeparator, String fileChannel) {
+    }
+
     private final UploadService uploadService;
     private final UploadRepository uploadRepository;
     private final StagedRowRepository stagedRowRepository;
@@ -46,58 +55,58 @@ public class MappingService {
     @Transactional
     public MappingResponse applyMapping(UUID uploadId, UUID businessId, MappingRequest request) {
         Upload upload = uploadService.findForBusiness(uploadId, businessId);
+        checkNotImported(upload);
+
+        Settings settings = readSettings(request);
+        checkSettings(settings);
+        checkColumns(upload, settings.columns());
+
+        List<StagedRow> rows = stagedRowRepository.findByUploadIdOrderByRowNumber(uploadId);
+        List<RowError> errors = cleanRows(rows, upload.getDataType(), settings);
+
+        int rejectedRows = errors.size();
+        int validRows = rows.size() - rejectedRows;
+        upload.saveMapping(settings.columns(), settings.dateFormat(), settings.decimalSeparator(),
+                settings.fileChannel(), validRows, rejectedRows);
+        uploadRepository.save(upload);
+
+        return new MappingResponse(uploadId, validRows, rejectedRows,
+                errors.subList(0, Math.min(MAX_ERRORS, errors.size())));
+    }
+
+    private void checkNotImported(Upload upload) {
         if (upload.getStatus().equals("IMPORTED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This upload was already imported");
         }
+    }
 
+    // the owner's choices
+    // we use defaults for the ones left empty
+    private Settings readSettings(MappingRequest request) {
         String dateFormat = isBlank(request.dateFormat()) ? "d/M/yyyy" : request.dateFormat();
         String decimalSeparator = isBlank(request.decimalSeparator()) ? "," : request.decimalSeparator();
         String fileChannel = isBlank(request.fileChannel()) ? null : request.fileChannel().trim();
-        Map<String, String> columns = request.columns();
-
-        checkSettings(dateFormat, decimalSeparator);
-        checkColumns(upload, columns);
-
-        // clean every row; a bad row is rejected on its own, the rest carry on
-        List<StagedRow> rows = stagedRowRepository.findByUploadIdOrderByRowNumber(uploadId);
-        int validRows = 0;
-        int rejectedRows = 0;
-        List<RowError> errors = new ArrayList<>();
-
-        for (StagedRow row : rows) {
-            try {
-                Map<String, String> clean = cleanRow(upload.getDataType(), row.getRaw(), columns,
-                        dateFormat, decimalSeparator, fileChannel);
-                row.markValid(clean);
-                validRows++;
-            } catch (IllegalArgumentException e) {
-                row.markRejected(e.getMessage());
-                rejectedRows++;
-                if (errors.size() < 20) {
-                    errors.add(new RowError(row.getRowNumber(), e.getMessage()));
-                }
-            }
-        }
-        stagedRowRepository.saveAll(rows);
-
-        upload.saveMapping(columns, dateFormat, decimalSeparator, fileChannel, validRows, rejectedRows);
-        uploadRepository.save(upload);
-
-        return new MappingResponse(uploadId, validRows, rejectedRows, errors);
+        return new Settings(request.columns(), dateFormat, decimalSeparator, fileChannel);
     }
 
-    private void checkSettings(String dateFormat, String decimalSeparator) {
-        if (!decimalSeparator.equals(",") && !decimalSeparator.equals(".")) {
+    private void checkSettings(Settings settings) {
+        if (!settings.decimalSeparator().equals(",") && !settings.decimalSeparator().equals(".")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "decimalSeparator must be \",\" or \".\"");
         }
         try {
-            DateTimeFormatter.ofPattern(dateFormat);
+            DateTimeFormatter.ofPattern(settings.dateFormat());
         } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'" + dateFormat + "' is not a valid dateFormat");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "'" + settings.dateFormat() + "' is not a valid dateFormat");
         }
     }
 
     private void checkColumns(Upload upload, Map<String, String> columns) {
+        checkKnownFieldsAndColumns(upload, columns);
+        checkRequiredFields(upload.getDataType(), columns);
+    }
+
+    private void checkKnownFieldsAndColumns(Upload upload, Map<String, String> columns) {
         List<String> allowedFields = FIELDS.get(upload.getDataType());
 
         for (Map.Entry<String, String> entry : columns.entrySet()) {
@@ -110,17 +119,19 @@ public class MappingService {
                         "Column '" + entry.getValue() + "' is not in the file");
             }
         }
+    }
 
-        // the fields every row of this type must have
+    // the fields every row of this type must have
+    private void checkRequiredFields(String dataType, Map<String, String> columns) {
         requireField(columns, "date");
-        if (upload.getDataType().equals("AD_SPEND")) {
+        if (dataType.equals("AD_SPEND")) {
             requireField(columns, "channel");
             requireField(columns, "amount");
-        } else if (upload.getDataType().equals("SIGNUPS")) {
+        } else if (dataType.equals("SIGNUPS")) {
             if (!columns.containsKey("email") && !columns.containsKey("phone")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Map a column to 'email' or 'phone'");
             }
-        } else if (upload.getDataType().equals("SALES")) {
+        } else if (dataType.equals("SALES")) {
             requireField(columns, "amount");
             if (!columns.containsKey("email") && !columns.containsKey("phone") && !columns.containsKey("name")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Map a column to 'email', 'phone' or 'name'");
@@ -134,56 +145,90 @@ public class MappingService {
         }
     }
 
-    // turns one raw row into a clean row with our field names, or throws why it can't
-    private Map<String, String> cleanRow(String dataType, Map<String, String> raw, Map<String, String> columns,
-                                         String dateFormat, String decimalSeparator, String fileChannel) {
-        Map<String, String> clean = new LinkedHashMap<>();
-        clean.put("date", cleaner.cleanDate(value(raw, columns, "date"), dateFormat));
+    // cleans every row
+    // a bad row is rejected
+    private List<RowError> cleanRows(List<StagedRow> rows, String dataType, Settings settings) {
+        List<RowError> errors = new ArrayList<>();
+        for (StagedRow row : rows) {
+            try {
+                row.markValid(cleanRow(dataType, row.getRaw(), settings));
+            } catch (IllegalArgumentException e) {
+                row.markRejected(e.getMessage());
+                errors.add(new RowError(row.getRowNumber(), e.getMessage()));
+            }
+        }
+        stagedRowRepository.saveAll(rows);
+        return errors;
+    }
 
+    // turns one raw row into a clean row with our field names
+    private Map<String, String> cleanRow(String dataType, Map<String, String> raw, Settings settings) {
         if (dataType.equals("AD_SPEND")) {
-            String channel = cleaner.cleanText(value(raw, columns, "channel"));
-            if (channel.isEmpty()) {
-                throw new IllegalArgumentException("channel is missing");
-            }
-            clean.put("channel", channel);
-            clean.put("campaign", cleaner.cleanText(value(raw, columns, "campaign")));
-            clean.put("amount", cleaner.cleanAmount(value(raw, columns, "amount"), decimalSeparator));
-
+            return cleanAdSpend(raw, settings);
         } else if (dataType.equals("SIGNUPS")) {
-            String email = cleaner.cleanEmail(value(raw, columns, "email"));
-            String phone = cleaner.cleanPhone(value(raw, columns, "phone"));
-            if (email.isEmpty() && phone.isEmpty()) {
-                throw new IllegalArgumentException("email or phone is required");
-            }
-            clean.put("email", email);
-            clean.put("phone", phone);
-            clean.put("name", cleaner.cleanName(value(raw, columns, "name")));
-            // one channel for the whole file wins over the source column
-            if (fileChannel != null) {
-                clean.put("source", fileChannel);
-            } else {
-                clean.put("source", cleaner.cleanText(value(raw, columns, "source")));
-            }
+            return cleanSignup(raw, settings);
+        } else {
+            return cleanSale(raw, settings);
+        }
+    }
 
-        } else if (dataType.equals("SALES")) {
-            clean.put("amount", cleaner.cleanAmount(value(raw, columns, "amount"), decimalSeparator));
-            String email = cleaner.cleanEmail(value(raw, columns, "email"));
-            String phone = cleaner.cleanPhone(value(raw, columns, "phone"));
-            String name = cleaner.cleanName(value(raw, columns, "name"));
-            if (email.isEmpty() && phone.isEmpty() && name.isEmpty()) {
-                throw new IllegalArgumentException("email, phone or name is required");
-            }
-            clean.put("email", email);
-            clean.put("phone", phone);
-            clean.put("name", name);
-            clean.put("orderId", cleaner.cleanText(value(raw, columns, "orderId")));
+    private Map<String, String> cleanAdSpend(Map<String, String> raw, Settings settings) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        clean.put("date", cleaner.cleanDate(value(raw, settings, "date"), settings.dateFormat()));
+
+        String channel = cleaner.cleanText(value(raw, settings, "channel"));
+        if (channel.isEmpty()) {
+            throw new IllegalArgumentException("channel is missing");
+        }
+        clean.put("channel", channel);
+        clean.put("campaign", cleaner.cleanText(value(raw, settings, "campaign")));
+        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount"), settings.decimalSeparator()));
+        return clean;
+    }
+
+    private Map<String, String> cleanSignup(Map<String, String> raw, Settings settings) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        clean.put("date", cleaner.cleanDate(value(raw, settings, "date"), settings.dateFormat()));
+
+        String email = cleaner.cleanEmail(value(raw, settings, "email"));
+        String phone = cleaner.cleanPhone(value(raw, settings, "phone"));
+        if (email.isEmpty() && phone.isEmpty()) {
+            throw new IllegalArgumentException("email or phone is required");
+        }
+        clean.put("email", email);
+        clean.put("phone", phone);
+        clean.put("name", cleaner.cleanName(value(raw, settings, "name")));
+
+        // one channel for the whole file wins over the source column
+        if (settings.fileChannel() != null) {
+            clean.put("source", settings.fileChannel());
+        } else {
+            clean.put("source", cleaner.cleanText(value(raw, settings, "source")));
         }
         return clean;
     }
 
+    private Map<String, String> cleanSale(Map<String, String> raw, Settings settings) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        clean.put("date", cleaner.cleanDate(value(raw, settings, "date"), settings.dateFormat()));
+        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount"), settings.decimalSeparator()));
+
+        String email = cleaner.cleanEmail(value(raw, settings, "email"));
+        String phone = cleaner.cleanPhone(value(raw, settings, "phone"));
+        String name = cleaner.cleanName(value(raw, settings, "name"));
+        if (email.isEmpty() && phone.isEmpty() && name.isEmpty()) {
+            throw new IllegalArgumentException("email, phone or name is required");
+        }
+        clean.put("email", email);
+        clean.put("phone", phone);
+        clean.put("name", name);
+        clean.put("orderId", cleaner.cleanText(value(raw, settings, "orderId")));
+        return clean;
+    }
+
     // the value of one of our fields in this row, or "" when the field isn't mapped
-    private String value(Map<String, String> raw, Map<String, String> columns, String field) {
-        String column = columns.get(field);
+    private String value(Map<String, String> raw, Settings settings, String field) {
+        String column = settings.columns().get(field);
         if (column == null) {
             return "";
         }
