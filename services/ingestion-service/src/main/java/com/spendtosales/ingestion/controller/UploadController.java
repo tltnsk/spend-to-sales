@@ -6,6 +6,8 @@ import com.spendtosales.ingestion.dto.UploadResponse;
 import com.spendtosales.ingestion.dto.UploadSummary;
 import com.spendtosales.ingestion.service.MappingService;
 import com.spendtosales.ingestion.service.UploadService;
+import com.spendtosales.ingestion.dto.ImportResponse;
+import com.spendtosales.ingestion.service.ImportService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,10 +24,13 @@ public class UploadController {
 
     private final UploadService uploadService;
     private final MappingService mappingService;
+    private final ImportService importService;
 
-    public UploadController(UploadService uploadService, MappingService mappingService) {
+    public UploadController(UploadService uploadService, MappingService mappingService,
+                            ImportService importService) {
         this.uploadService = uploadService;
         this.mappingService = mappingService;
+        this.importService = importService;
     }
 
     // upload a CSV file
@@ -47,6 +52,12 @@ public class UploadController {
                                    @Valid @RequestBody MappingRequest request,
                                    @AuthenticationPrincipal Jwt jwt) {
         return mappingService.applyMapping(id, businessId(jwt), request);
+    }
+
+    // send the valid rows to attribution
+    @PostMapping("/{id}/import")
+    public ImportResponse importRows(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return importService.importRows(id, businessId(jwt));
     }
 
     // all uploads of this business
