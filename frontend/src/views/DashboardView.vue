@@ -50,7 +50,10 @@ function logout() {
   <main class="dashboard">
     <header>
       <h1>Was each channel worth it?</h1>
-      <button @click="logout">Log out</button>
+      <nav>
+        <RouterLink to="/upload">Upload a file</RouterLink>
+        <button @click="logout">Log out</button>
+      </nav>
     </header>
 
     <p v-if="loading">Loading...</p>
@@ -116,5 +119,11 @@ td {
 .bad {
   color: #c62828;
   font-weight: bold;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 </style>

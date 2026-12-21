@@ -16,7 +16,8 @@ body {
 }
 
 input,
-button {
+button,
+select {
   font: inherit;
   padding: 6px 10px;
 }
