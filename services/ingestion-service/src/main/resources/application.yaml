@@ -20,5 +20,10 @@ spring:
   web:
     error:
       include-message: always
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USERNAME:spend}
+    password: ${RABBIT_PASSWORD:spend}
 server:
   port: 8082

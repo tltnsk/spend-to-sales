@@ -10,5 +10,18 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBIT_USERNAME:-spend}
+      - RABBITMQ_DEFAULT_PASS=${RABBIT_PASSWORD:-spend}
+    ports:
+      - "127.0.0.1:5672:5672"     # for the services
+      - "127.0.0.1:15672:15672"   # the management web page
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+
 volumes:
   pgdata:
+  rabbitdata:
