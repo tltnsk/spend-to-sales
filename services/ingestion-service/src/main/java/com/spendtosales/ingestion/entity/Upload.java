@@ -39,8 +39,6 @@ public class Upload {
 
     private String dateFormat;
 
-    private String decimalSeparator;
-
     private String fileChannel;
 
     private Integer validRows;
@@ -61,11 +59,10 @@ public class Upload {
     }
 
     // remember how the file was read and how many rows passed the cleaning
-    public void saveMapping(Map<String, String> mapping, String dateFormat, String decimalSeparator,
-                            String fileChannel, int validRows, int rejectedRows) {
+    public void saveMapping(Map<String, String> mapping, String dateFormat, String fileChannel,
+                            int validRows, int rejectedRows) {
         this.mapping = mapping;
         this.dateFormat = dateFormat;
-        this.decimalSeparator = decimalSeparator;
         this.fileChannel = fileChannel;
         this.validRows = validRows;
         this.rejectedRows = rejectedRows;
@@ -87,7 +84,6 @@ public class Upload {
     public Instant getCreatedAt() { return createdAt; }
     public Map<String, String> getMapping() { return mapping; }
     public String getDateFormat() { return dateFormat; }
-    public String getDecimalSeparator() { return decimalSeparator; }
     public String getFileChannel() { return fileChannel; }
     public Integer getValidRows() { return validRows; }
     public Integer getRejectedRows() { return rejectedRows; }

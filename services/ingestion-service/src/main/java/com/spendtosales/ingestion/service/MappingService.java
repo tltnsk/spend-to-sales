@@ -32,10 +32,9 @@ public class MappingService {
     // number of errors we send back, so the answer doesn't get huge
     private static final int MAX_ERRORS = 20;
 
-    // the owner's choices
-    // so we don't pass four values to every method
-    private record Settings(Map<String, String> columns, String dateFormat,
-                            String decimalSeparator, String fileChannel) {
+    // the owner's choice
+    // so we don't pass three values to every method
+    private record Settings(Map<String, String> columns, String dateFormat, String fileChannel) {
     }
 
     private final UploadService uploadService;
@@ -66,8 +65,8 @@ public class MappingService {
 
         int rejectedRows = errors.size();
         int validRows = rows.size() - rejectedRows;
-        upload.saveMapping(settings.columns(), settings.dateFormat(), settings.decimalSeparator(),
-                settings.fileChannel(), validRows, rejectedRows);
+        upload.saveMapping(settings.columns(), settings.dateFormat(), settings.fileChannel(),
+                validRows, rejectedRows);
         uploadRepository.save(upload);
 
         return new MappingResponse(uploadId, validRows, rejectedRows,
@@ -84,15 +83,11 @@ public class MappingService {
     // we use defaults for the ones left empty
     private Settings readSettings(MappingRequest request) {
         String dateFormat = isBlank(request.dateFormat()) ? "d/M/yyyy" : request.dateFormat();
-        String decimalSeparator = isBlank(request.decimalSeparator()) ? "," : request.decimalSeparator();
-        String fileChannel = isBlank(request.fileChannel()) ? null : request.fileChannel().trim();
-        return new Settings(request.columns(), dateFormat, decimalSeparator, fileChannel);
+        String fileChannel = isBlank(request.fileChannel()) ? null : cleaner.cleanText(request.fileChannel());
+        return new Settings(request.columns(), dateFormat, fileChannel);
     }
 
     private void checkSettings(Settings settings) {
-        if (!settings.decimalSeparator().equals(",") && !settings.decimalSeparator().equals(".")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "decimalSeparator must be \",\" or \".\"");
-        }
         try {
             DateTimeFormatter.ofPattern(settings.dateFormat());
         } catch (IllegalArgumentException e) {
@@ -182,7 +177,7 @@ public class MappingService {
         }
         clean.put("channel", channel);
         clean.put("campaign", cleaner.cleanText(value(raw, settings, "campaign")));
-        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount"), settings.decimalSeparator()));
+        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount")));
         return clean;
     }
 
@@ -192,6 +187,7 @@ public class MappingService {
 
         String email = cleaner.cleanEmail(value(raw, settings, "email"));
         String phone = cleaner.cleanPhone(value(raw, settings, "phone"));
+        checkContacts(raw, settings, email, phone);
         if (email.isEmpty() && phone.isEmpty()) {
             throw new IllegalArgumentException("email or phone is required");
         }
@@ -211,11 +207,12 @@ public class MappingService {
     private Map<String, String> cleanSale(Map<String, String> raw, Settings settings) {
         Map<String, String> clean = new LinkedHashMap<>();
         clean.put("date", cleaner.cleanDate(value(raw, settings, "date"), settings.dateFormat()));
-        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount"), settings.decimalSeparator()));
+        clean.put("amount", cleaner.cleanAmount(value(raw, settings, "amount")));
 
         String email = cleaner.cleanEmail(value(raw, settings, "email"));
         String phone = cleaner.cleanPhone(value(raw, settings, "phone"));
         String name = cleaner.cleanName(value(raw, settings, "name"));
+        checkContacts(raw, settings, email, phone);
         if (email.isEmpty() && phone.isEmpty() && name.isEmpty()) {
             throw new IllegalArgumentException("email, phone or name is required");
         }
@@ -226,6 +223,15 @@ public class MappingService {
         return clean;
     }
 
+    // a bad email is ignored if the phone is good, and the other way round
+    // if neither is good, the row is rejected, so the owner can fix it
+    private void checkContacts(Map<String, String> raw, Settings settings, String email, String phone) {
+        String written = (value(raw, settings, "email") + " " + value(raw, settings, "phone")).trim();
+        if (email.isEmpty() && phone.isEmpty() && !written.isEmpty()) {
+            throw new IllegalArgumentException("'" + cleaner.cleanText(written) + "' is not a valid email or phone");
+        }
+    }
+
     // the value of one of our fields in this row, or "" when the field isn't mapped
     private String value(Map<String, String> raw, Settings settings, String field) {
         String column = settings.columns().get(field);
@@ -234,6 +240,12 @@ public class MappingService {
         }
         String value = raw.get(column);
         if (value == null) {
+            return "";
+        }
+        // Excel sometimes uses special spaces, so we make them normal
+        value = value.replaceAll("[\\u00A0\\u202F]", " ").trim();
+        // some people write this instead of leaving the cell empty
+        if (value.equals("-") || value.equalsIgnoreCase("n/a")) {
             return "";
         }
         return value;
