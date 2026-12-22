@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
 
 import java.util.Map;
 
@@ -19,7 +20,7 @@ public class JwksController {
     // this publishes the public key
     // so that the gateway and other services can check the tokens
     @GetMapping("/.well-known/jwks.json")
-    public Map<String, Object> keys() {
-        return new JWKSet(rsaKey.toPublicJWK()).toJSONObject();
+    public ResponseEntity<Map<String, Object>> keys() {
+        return ResponseEntity.ok(new JWKSet(rsaKey.toPublicJWK()).toJSONObject());
     }
 }

@@ -11,6 +11,7 @@ import com.spendtosales.identity.service.RegistrationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -26,19 +27,19 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
-        return registrationService.register(request);
+    public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
+        RegisterResponse response = registrationService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        AppUser user= loginService.login(
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        AppUser user = loginService.login(
                 request.email(),
                 request.password()
         );
 
         String token = jwtService.generateToken(user);
-        return new LoginResponse(token);
+        return ResponseEntity.ok(new LoginResponse(token));
     }
 }
