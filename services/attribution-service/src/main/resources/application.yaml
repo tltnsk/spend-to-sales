@@ -8,6 +8,19 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+  web:
+    error:
+      include-message: always
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USERNAME:spend}
+    password: ${RABBIT_PASSWORD:spend}
 
 server:
   port: 8083
