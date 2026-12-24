@@ -44,15 +44,17 @@ public class Upload {
     private Integer validRows;
 
     private Integer rejectedRows;
+    private String fileHash;
 
     protected Upload() {}
 
     public Upload(UUID businessId, UUID uploadedBy, String dataType, String fileName,
-                  List<String> headers, int totalRows) {
+                  String fileHash, List<String> headers, int totalRows) {
         this.businessId = businessId;
         this.uploadedBy = uploadedBy;
         this.dataType = dataType;
         this.fileName = fileName;
+        this.fileHash = fileHash;
         this.headers = headers;
         this.totalRows = totalRows;
         this.status = "UPLOADED";
@@ -85,6 +87,7 @@ public class Upload {
     public Map<String, String> getMapping() { return mapping; }
     public String getDateFormat() { return dateFormat; }
     public String getFileChannel() { return fileChannel; }
+    public String getFileHash() { return fileHash; }
     public Integer getValidRows() { return validRows; }
     public Integer getRejectedRows() { return rejectedRows; }
 }

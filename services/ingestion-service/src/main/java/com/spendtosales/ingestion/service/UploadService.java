@@ -6,9 +6,10 @@ import com.spendtosales.ingestion.entity.StagedRow;
 import com.spendtosales.ingestion.entity.Upload;
 import com.spendtosales.ingestion.repository.StagedRowRepository;
 import com.spendtosales.ingestion.repository.UploadRepository;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
-import org.apache.commons.csv.CSVRecord;
+import com.spendtosales.ingestion.service.CsvReader.CsvContent;
+import com.spendtosales.ingestion.service.CsvReader.CsvRow;
+import org.springframework.util.DigestUtils;
+import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +30,13 @@ public class UploadService {
 
     private final UploadRepository uploadRepository;
     private final StagedRowRepository stagedRowRepository;
+    private final CsvReader csvReader;
 
-    public UploadService(UploadRepository uploadRepository, StagedRowRepository stagedRowRepository) {
+    public UploadService(UploadRepository uploadRepository, StagedRowRepository stagedRowRepository,
+                         CsvReader csvReader) {
         this.uploadRepository = uploadRepository;
         this.stagedRowRepository = stagedRowRepository;
+        this.csvReader = csvReader;
     }
 
     // finds an upload, but only if it belongs to this business
@@ -61,19 +65,20 @@ public class UploadService {
     public UploadResponse upload(MultipartFile file, String dataType, UUID businessId, UUID userId) {
         checkInput(file, dataType);
 
-        String text = readText(file);
-        CsvContent csv = parseCsv(text);
-        checkContent(csv);
+        byte[] bytes = readBytes(file);
+        CsvContent csv = csvReader.read(bytes);
 
-        Upload upload = saveUpload(file, dataType, businessId, userId, csv);
+        // the same file always has the same hash, even if it was renamed
+        String fileHash = DigestUtils.md5DigestAsHex(bytes);
+        boolean alreadyImported = uploadRepository.existsByBusinessIdAndFileHashAndStatus(
+                businessId, fileHash, "IMPORTED");
+
+        Upload upload = uploadRepository.save(new Upload(businessId, userId, dataType,
+                file.getOriginalFilename(), fileHash, csv.headers(), csv.rows().size()));
         saveRows(upload, csv.rows());
 
         return new UploadResponse(upload.getId(), dataType, upload.getFileName(),
-                csv.rows().size(), csv.headers(), preview(csv.rows()));
-    }
-
-    // the column names and all rows of a CSV file
-    private record CsvContent(List<String> headers, List<Map<String, String>> rows) {
+                csv.rows().size(), csv.headers(), preview(csv.rows()), alreadyImported);
     }
 
     private void checkInput(MultipartFile file, String dataType) {
@@ -86,88 +91,28 @@ public class UploadService {
         }
     }
 
-    private CsvContent parseCsv(String text) {
-        List<String> headers = new ArrayList<>();
-        List<Map<String, String>> rows = new ArrayList<>();
-
-        CSVFormat format = CSVFormat.DEFAULT.builder()
-                .setDelimiter(detectDelimiter(text))
-                .setHeader()                // the first line has the column names
-                .setSkipHeaderRecord(true)  // don't return the header line
-                .get();
-
-        try (CSVParser parser = CSVParser.parse(text, format)) {
-            headers.addAll(parser.getHeaderNames());
-            for (CSVRecord record : parser) {
-                rows.add(record.toMap());
-            }
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Could not read the file as CSV: " + e.getMessage());
-        }
-        return new CsvContent(headers, rows);
-    }
-
-    private void checkContent(CsvContent csv) {
-        // two columns with the same name would overwrite each other
-        if (new HashSet<>(csv.headers()).size() != csv.headers().size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Every column must have a different name");
-        }
-        if (csv.rows().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The file has no rows");
+    private byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the file");
         }
     }
 
-    private Upload saveUpload(MultipartFile file, String dataType, UUID businessId, UUID userId, CsvContent csv) {
-        Upload upload = new Upload(businessId, userId, dataType, file.getOriginalFilename(),
-                csv.headers(), csv.rows().size());
-        return uploadRepository.save(upload);
-    }
-
-    private void saveRows(Upload upload, List<Map<String, String>> rows) {
+    private void saveRows(Upload upload, List<CsvRow> rows) {
         List<StagedRow> stagedRows = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++) {
-            int rowNumber = i + 2; // row 1 is the header
-            stagedRows.add(new StagedRow(upload.getId(), rowNumber, rows.get(i)));
+        for (CsvRow row : rows) {
+            stagedRows.add(new StagedRow(upload.getId(), row.number(), row.values()));
         }
         stagedRowRepository.saveAll(stagedRows);
     }
 
     // the first 5 rows, so the owner can check the file looks right
-    private List<Map<String, String>> preview(List<Map<String, String>> rows) {
-        return rows.subList(0, Math.min(5, rows.size()));
-    }
-
-    private String readText(MultipartFile file) {
-        try {
-            String text = new String(file.getBytes(), StandardCharsets.UTF_8);
-            // Excel sometimes puts an invisible character at the start of the file
-            if (text.startsWith("\uFEFF")) {
-                text = text.substring(1);
-            }
-            return text;
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the file");
+    private List<Map<String, String>> preview(List<CsvRow> rows) {
+        List<Map<String, String>> result = new ArrayList<>();
+        for (CsvRow row : rows.subList(0, Math.min(5, rows.size()))) {
+            result.add(row.values());
         }
-    }
-
-    // excel can use either ";" or "," between columns
-    private char detectDelimiter(String text) {
-        String firstLine = text.lines().findFirst().orElse("");
-
-        int semicolons = 0;
-        int commas = 0;
-        for (char c : firstLine.toCharArray()) {
-            if (c == ';') {
-                semicolons++;
-            } else if (c == ',') {
-                commas++;
-            }
-        }
-
-        if (semicolons > commas) {
-            return ';';
-        }
-        return ',';
+        return result;
     }
 }
