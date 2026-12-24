@@ -58,7 +58,7 @@ public class MappingService {
 
         Settings settings = readSettings(request);
         checkSettings(settings);
-        checkColumns(upload, settings.columns());
+        checkColumns(upload, settings);
 
         List<StagedRow> rows = stagedRowRepository.findByUploadIdOrderByRowNumber(uploadId);
         List<RowError> errors = cleanRows(rows, upload.getDataType(), settings);
@@ -96,9 +96,9 @@ public class MappingService {
         }
     }
 
-    private void checkColumns(Upload upload, Map<String, String> columns) {
-        checkKnownFieldsAndColumns(upload, columns);
-        checkRequiredFields(upload.getDataType(), columns);
+    private void checkColumns(Upload upload, Settings settings) {
+        checkKnownFieldsAndColumns(upload, settings.columns());
+        checkRequiredFields(upload.getDataType(), settings);
     }
 
     private void checkKnownFieldsAndColumns(Upload upload, Map<String, String> columns) {
@@ -117,10 +117,14 @@ public class MappingService {
     }
 
     // the fields every row of this type must have
-    private void checkRequiredFields(String dataType, Map<String, String> columns) {
+    private void checkRequiredFields(String dataType, Settings settings) {
+        Map<String, String> columns = settings.columns();
         requireField(columns, "date");
         if (dataType.equals("AD_SPEND")) {
-            requireField(columns, "channel");
+            if (!columns.containsKey("channel") && settings.fileChannel() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Map a column to 'channel' or write one channel for the whole file");
+            }
             requireField(columns, "amount");
         } else if (dataType.equals("SIGNUPS")) {
             if (!columns.containsKey("email") && !columns.containsKey("phone")) {
@@ -171,7 +175,7 @@ public class MappingService {
         Map<String, String> clean = new LinkedHashMap<>();
         clean.put("date", cleaner.cleanDate(value(raw, settings, "date"), settings.dateFormat()));
 
-        String channel = cleaner.cleanText(value(raw, settings, "channel"));
+        String channel = channel(raw, settings, "channel");
         if (channel.isEmpty()) {
             throw new IllegalArgumentException("channel is missing");
         }
@@ -195,12 +199,7 @@ public class MappingService {
         clean.put("phone", phone);
         clean.put("name", cleaner.cleanName(value(raw, settings, "name")));
 
-        // one channel for the whole file wins over the source column
-        if (settings.fileChannel() != null) {
-            clean.put("source", settings.fileChannel());
-        } else {
-            clean.put("source", cleaner.cleanText(value(raw, settings, "source")));
-        }
+        clean.put("source", channel(raw, settings, "source"));
         return clean;
     }
 
@@ -221,6 +220,14 @@ public class MappingService {
         clean.put("name", name);
         clean.put("orderId", cleaner.cleanText(value(raw, settings, "orderId")));
         return clean;
+    }
+
+    // one channel for the whole file wins over the column
+    private String channel(Map<String, String> raw, Settings settings, String field) {
+        if (settings.fileChannel() != null) {
+            return settings.fileChannel();
+        }
+        return cleaner.cleanText(value(raw, settings, field));
     }
 
     // a bad email is ignored if the phone is good, and the other way round

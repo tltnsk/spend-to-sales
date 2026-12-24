@@ -1,0 +1,1 @@
+alter table upload add column file_hash varchar(32); -- to notice when the same file is uploaded twice

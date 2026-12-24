@@ -11,6 +11,7 @@ interface Upload {
   totalRows: number
   headers: string[]
   preview: Record<string, string>[]
+  alreadyImported: boolean
 }
 
 // the answer after matching the columns
@@ -32,6 +33,8 @@ const file = ref<File | null>(null)
 
 const upload = ref<Upload | null>(null)
 const columns = ref<Record<string, string>>({}) // our field -> column in the file
+const dateFormat = ref('d/M/yyyy')
+const fileChannel = ref('') // one channel for the whole file
 const result = ref<MappingResult | null>(null)
 const importedRows = ref<number | null>(null)
 
@@ -65,6 +68,8 @@ async function uploadFile() {
   upload.value = null
   result.value = null
   importedRows.value = null
+  dateFormat.value = 'd/M/yyyy'
+  fileChannel.value = ''
 
   const form = new FormData()
   form.append('file', file.value)
@@ -98,7 +103,11 @@ async function checkRows() {
       chosen[field] = column
     }
   }
-  result.value = await apiPut('/uploads/' + upload.value?.uploadId + '/mapping', { columns: chosen })
+  result.value = await apiPut('/uploads/' + upload.value?.uploadId + '/mapping', {
+    columns: chosen,
+    dateFormat: dateFormat.value,
+    fileChannel: fileChannel.value,
+  })
 }
 
 //  send the valid rows to attribution
@@ -130,6 +139,9 @@ async function importRows() {
 
     <section v-if="upload && importedRows === null">
       <h2>2. Match the columns</h2>
+      <p v-if="upload.alreadyImported" class="error">
+        You already imported this file. If you import it again, its numbers will be counted twice.
+      </p>
       <p class="info">{{ upload.fileName }}: {{ upload.totalRows }} rows. The first ones:</p>
       <table>
         <thead>
@@ -152,6 +164,18 @@ async function importRows() {
             <option value="">(not in the file)</option>
             <option v-for="header in upload.headers" :key="header" :value="header">{{ header }}</option>
           </select>
+        </label>
+        <label>
+          date format
+          <select v-model="dateFormat" @change="result = null">
+            <option value="d/M/yyyy">day first (25/09/2026)</option>
+            <option value="M/d/yyyy">month first (09/25/2026)</option>
+          </select>
+        </label>
+        <!-- a file from Facebook or Google usually has no channel column -->
+        <label v-if="upload.dataType !== 'SALES'">
+          one channel for the whole file (optional)
+          <input v-model="fileChannel" placeholder="e.g. Facebook" @input="result = null" />
         </label>
         <button type="submit" :disabled="busy">Check the rows</button>
       </form>

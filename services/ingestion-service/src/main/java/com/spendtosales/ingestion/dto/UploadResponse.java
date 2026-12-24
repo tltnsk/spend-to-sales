@@ -10,6 +10,7 @@ public record UploadResponse(
         String fileName,
         int totalRows,
         List<String> headers,
-        List<Map<String, String>> preview
+        List<Map<String, String>> preview,
+        boolean alreadyImported    // the same file was imported before
 ) {
 }
