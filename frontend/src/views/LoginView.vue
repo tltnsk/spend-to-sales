@@ -21,41 +21,28 @@ async function submit() {
   }
 }
 </script>
-
 <template>
-  <main class="login">
-    <h1>spend-to-sales</h1>
-    <p v-if="route.query.expired" class="info">Your session expired. Please log in again.</p>
-    <form @submit.prevent="submit">
-      <label>
-        Email
-        <input v-model="email" type="email" required />
-      </label>
-      <label>
-        Password
-        <input v-model="password" type="password" required />
-      </label>
-      <button type="submit">Log in</button>
-    </form>
-    <p v-if="error" class="error">{{ error }}</p>
+  <main class="container container-tight py-6">
+    <h1 class="text-center mb-4">spend-to-sales</h1>
+
+    <div class="card">
+      <div class="card-body">
+        <h2 class="text-center mb-4">Log in to your account</h2>
+        <p v-if="route.query.expired" class="alert alert-info">
+          Your session expired. Please log in again.
+        </p>
+        <p v-if="error" class="alert alert-danger">{{ error }}</p>
+
+        <form @submit.prevent="submit">
+          <label class="form-label" for="email">Email</label>
+          <input id="email" v-model="email" type="email" class="form-control mb-3" required />
+
+          <label class="form-label" for="password">Password</label>
+          <input id="password" v-model="password" type="password" class="form-control mb-4" required />
+
+          <button type="submit" class="btn btn-primary w-100">Log in</button>
+        </form>
+      </div>
+    </div>
   </main>
 </template>
-
-<style scoped>
-.login {
-  max-width: 320px;
-  margin: 80px auto;
-}
-
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-</style>

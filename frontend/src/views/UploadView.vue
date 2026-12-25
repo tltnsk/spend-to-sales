@@ -116,131 +116,116 @@ async function importRows() {
   importedRows.value = answer.importedRows
 }
 </script>
-
 <template>
-  <main class="upload">
-    <header>
-      <h1>Upload a file</h1>
-      <RouterLink to="/">Back to the dashboard</RouterLink>
-    </header>
+  <main class="container-xl py-4">
+    <h1 class="mb-4">Upload a file</h1>
 
-    <h2>1. Choose a file</h2>
-    <form @submit.prevent="run(uploadFile)">
-      <select v-model="dataType" aria-label="Type of file">
-        <option value="AD_SPEND">Ad spend</option>
-        <option value="SIGNUPS">Sign-ups</option>
-        <option value="SALES">Sales</option>
-      </select>
-      <input type="file" accept=".csv" aria-label="CSV file" required @change="chooseFile" />
-      <button type="submit" :disabled="busy">Upload</button>
-    </form>
-
-    <p v-if="error" class="error">{{ error }}</p>
-
-    <section v-if="upload && importedRows === null">
-      <h2>2. Match the columns</h2>
-      <p v-if="upload.alreadyImported" class="error">
-        You already imported this file. If you import it again, its numbers will be counted twice.
-      </p>
-      <p class="info">{{ upload.fileName }}: {{ upload.totalRows }} rows. The first ones:</p>
-      <table>
-        <thead>
-        <tr>
-          <th v-for="header in upload.headers" :key="header">{{ header }}</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr v-for="(row, index) in upload.preview" :key="index">
-          <td v-for="header in upload.headers" :key="header">{{ row[header] }}</td>
-        </tr>
-        </tbody>
-      </table>
-
-      <form @submit.prevent="run(checkRows)">
-        <!-- a changed column must be checked again before importing -->
-        <label v-for="field in fields[upload.dataType]" :key="field">
-          {{ field }}
-          <select v-model="columns[field]" @change="result = null">
-            <option value="">(not in the file)</option>
-            <option v-for="header in upload.headers" :key="header" :value="header">{{ header }}</option>
+    <section class="card mb-3">
+      <div class="card-header">
+        <h2 class="card-title">1. Choose a file</h2>
+      </div>
+      <form class="card-body row g-3" @submit.prevent="run(uploadFile)">
+        <div class="col-md-3">
+          <select v-model="dataType" class="form-select" aria-label="Type of file">
+            <option value="AD_SPEND">Ad spend</option>
+            <option value="SIGNUPS">Sign-ups</option>
+            <option value="SALES">Sales</option>
           </select>
-        </label>
-        <label>
-          date format
-          <select v-model="dateFormat" @change="result = null">
-            <option value="d/M/yyyy">day first (25/09/2026)</option>
-            <option value="M/d/yyyy">month first (09/25/2026)</option>
-          </select>
-        </label>
-        <!-- a file from Facebook or Google usually has no channel column -->
-        <label v-if="upload.dataType !== 'SALES'">
-          one channel for the whole file (optional)
-          <input v-model="fileChannel" placeholder="e.g. Facebook" @input="result = null" />
-        </label>
-        <button type="submit" :disabled="busy">Check the rows</button>
+        </div>
+        <div class="col-md-6">
+          <input type="file" accept=".csv" class="form-control" aria-label="CSV file" required @change="chooseFile" />
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100" :disabled="busy">
+            <IconUpload class="icon" />Upload
+          </button>
+        </div>
       </form>
     </section>
 
-    <section v-if="result && importedRows === null">
-      <h2>3. Import</h2>
-      <p>{{ result.validRows }} valid rows, {{ result.rejectedRows }} rejected.</p>
-      <ul v-if="result.errors.length > 0" class="error">
-        <li v-for="rowError in result.errors" :key="rowError.rowNumber">
-          Row {{ rowError.rowNumber }}: {{ rowError.error }}
-        </li>
-      </ul>
-      <button :disabled="busy || result.validRows === 0" @click="run(importRows)">
-        Import the valid rows
-      </button>
+    <p v-if="error" class="alert alert-danger">{{ error }}</p>
+
+    <section v-if="upload && importedRows === null" class="card mb-3">
+      <div class="card-header">
+        <h2 class="card-title">2. Match the columns</h2>
+      </div>
+      <div class="card-body">
+        <p v-if="upload.alreadyImported" class="alert alert-warning">
+          You already imported this file. If you import it again, its numbers will be counted twice.
+        </p>
+        <p class="text-secondary">{{ upload.fileName }}: {{ upload.totalRows }} rows. The first ones:</p>
+        <div class="table-responsive mb-4">
+          <table class="table table-vcenter">
+            <thead>
+            <tr>
+              <th v-for="header in upload.headers" :key="header">{{ header }}</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="(row, index) in upload.preview" :key="index">
+              <td v-for="header in upload.headers" :key="header">{{ row[header] }}</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- a changed choice must be checked again before importing -->
+        <form class="row g-3" @submit.prevent="run(checkRows)">
+          <div v-for="field in fields[upload.dataType]" :key="field" class="col-md-4">
+            <label class="form-label" :for="field">{{ field }}</label>
+            <select :id="field" v-model="columns[field]" class="form-select" @change="result = null">
+              <option value="">(not in the file)</option>
+              <option v-for="header in upload.headers" :key="header" :value="header">{{ header }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="dateFormat">date format</label>
+            <select id="dateFormat" v-model="dateFormat" class="form-select" @change="result = null">
+              <option value="d/M/yyyy">day first (25/09/2026)</option>
+              <option value="M/d/yyyy">month first (09/25/2026)</option>
+            </select>
+          </div>
+          <!-- a file from Facebook or Google usually has no channel column -->
+          <div v-if="upload.dataType !== 'SALES'" class="col-md-4">
+            <label class="form-label" for="fileChannel">one channel for the whole file (optional)</label>
+            <input
+                id="fileChannel"
+                v-model="fileChannel"
+                class="form-control"
+                placeholder="e.g. Facebook"
+                @input="result = null"
+            />
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary" :disabled="busy">Check the rows</button>
+          </div>
+        </form>
+      </div>
     </section>
 
-    <p v-if="importedRows !== null" class="done">
+    <section v-if="result && importedRows === null" class="card mb-3">
+      <div class="card-header">
+        <h2 class="card-title">3. Import</h2>
+      </div>
+      <div class="card-body">
+        <p>
+          <span class="badge bg-green-lt me-2">{{ result.validRows }} valid</span>
+          <span class="badge bg-red-lt">{{ result.rejectedRows }} rejected</span>
+        </p>
+        <ul v-if="result.errors.length > 0" class="text-danger">
+          <li v-for="rowError in result.errors" :key="rowError.rowNumber">
+            Row {{ rowError.rowNumber }}: {{ rowError.error }}
+          </li>
+        </ul>
+        <button class="btn btn-primary" :disabled="busy || result.validRows === 0" @click="run(importRows)">
+          Import the valid rows
+        </button>
+      </div>
+    </section>
+
+    <p v-if="importedRows !== null" class="alert alert-success">
       Imported {{ importedRows }} rows. You can upload another file or
-      <RouterLink to="/">see the dashboard</RouterLink>.
+      <RouterLink to="/" class="alert-link">see the dashboard</RouterLink>.
     </p>
   </main>
 </template>
-
-<style scoped>
-.upload {
-  max-width: 900px;
-  margin: 40px auto;
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-table {
-  width: 100%;
-  margin-bottom: 16px;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 6px 10px;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
-}
-
-.done {
-  color: #1a7f37;
-  font-weight: bold;
-}
-</style>

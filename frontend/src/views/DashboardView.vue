@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
-import { useAuthStore } from '@/stores/auth'
 
 // one row from GET /api/v1/metrics/channels
 interface ChannelMetrics {
@@ -13,9 +12,6 @@ interface ChannelMetrics {
   costPerCustomer: number | null
   verdict: string
 }
-
-const auth = useAuthStore()
-const router = useRouter()
 
 const rows = ref<ChannelMetrics[]>([])
 const loading = ref(true)
@@ -40,90 +36,93 @@ function euro(value: number | null) {
   return value.toLocaleString('en-IE', { style: 'currency', currency: 'EUR' })
 }
 
-function logout() {
-  auth.logout()
-  router.push('/login')
+// the numbers for the cards above the table
+const totalSpent = computed(() => rows.value.reduce((sum, row) => sum + row.spent, 0))
+const totalRevenue = computed(() => rows.value.reduce((sum, row) => sum + row.revenue, 0))
+
+// the channel that earned the most after paying for the ads
+const bestChannel = computed(() => {
+  const good = rows.value.filter((row) => row.verdict === 'worth it')
+  good.sort((a, b) => b.revenue - b.spent - (a.revenue - a.spent))
+  return good[0]?.channel ?? 'None yet'
+})
+// the color of the verdict
+function badge(verdict: string) {
+  if (verdict === 'worth it') {
+    return 'status-green'
+  }
+  if (verdict === 'losing money') {
+    return 'status-red'
+  }
+  return 'status-secondary'
 }
 </script>
 
 <template>
-  <main class="dashboard">
-    <header>
-      <h1>Was each channel worth it?</h1>
-      <nav>
-        <RouterLink to="/upload">Upload a file</RouterLink>
-        <button @click="logout">Log out</button>
-      </nav>
-    </header>
+  <main class="container-xl py-4">
+    <h1 class="mb-4">Was each channel worth it?</h1>
 
     <p v-if="loading">Loading...</p>
-    <p v-else-if="error" class="error">{{ error }}</p>
-    <p v-else-if="rows.length === 0">No data yet. Upload your ad spend, sign-ups and sales first.</p>
+    <p v-else-if="error" class="alert alert-danger">{{ error }}</p>
 
-    <table v-else>
-      <thead>
-      <tr>
-        <th>Channel</th>
-        <th>Spent</th>
-        <th>Paying customers</th>
-        <th>They paid</th>
-        <th>Cost per customer</th>
-        <th>Verdict</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr v-for="row in rows" :key="row.channel">
-        <td>{{ row.channel }}</td>
-        <td>{{ euro(row.spent) }}</td>
-        <td>{{ row.payingCustomers }}</td>
-        <td>{{ euro(row.revenue) }}</td>
-        <td>{{ euro(row.costPerCustomer) }}</td>
-        <td :class="{ good: row.verdict === 'worth it', bad: row.verdict === 'losing money' }">
-          {{ row.verdict }}
-        </td>
-      </tr>
-      </tbody>
-    </table>
+    <div v-else-if="rows.length === 0" class="card card-body text-center">
+      <h3>No data yet</h3>
+      <p class="text-secondary">Upload your ad spend, sign-ups and sales first.</p>
+      <div>
+        <RouterLink to="/upload" class="btn btn-primary">Upload a file</RouterLink>
+      </div>
+    </div>
+
+    <template v-else>
+      <div class="row row-cards mb-4">
+        <div class="col-md-4">
+          <div class="card card-body">
+            <div class="text-secondary">Total spent</div>
+            <div class="h1 mb-0">{{ euro(totalSpent) }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card card-body">
+            <div class="text-secondary">Customers paid</div>
+            <div class="h1 mb-0">{{ euro(totalRevenue) }}</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card card-body">
+            <div class="text-secondary">Best channel</div>
+            <div class="h1 mb-0">{{ bestChannel }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table table-vcenter card-table">
+            <thead>
+            <tr>
+              <th>Channel</th>
+              <th class="text-end">Spent</th>
+              <th class="text-end">Paying customers</th>
+              <th class="text-end">They paid</th>
+              <th class="text-end">Cost per customer</th>
+              <th>Verdict</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="row in rows" :key="row.channel">
+              <td>{{ row.channel }}</td>
+              <td class="text-end">{{ euro(row.spent) }}</td>
+              <td class="text-end">{{ row.payingCustomers }}</td>
+              <td class="text-end">{{ euro(row.revenue) }}</td>
+              <td class="text-end">{{ euro(row.costPerCustomer) }}</td>
+              <td>
+                <span class="status-dot me-2" :class="badge(row.verdict)"></span>{{ row.verdict }}
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
   </main>
 </template>
-
-<style scoped>
-.dashboard {
-  max-width: 900px;
-  margin: 40px auto;
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 8px 12px;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
-}
-
-.good {
-  color: #1a7f37;
-  font-weight: bold;
-}
-
-.bad {
-  color: #c62828;
-  font-weight: bold;
-}
-
-nav {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-</style>
