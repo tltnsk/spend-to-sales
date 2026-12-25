@@ -8,6 +8,13 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/.well-known/jwks.json
+  web:
+    error:
+      include-message: always
 server:
   port: 8084
