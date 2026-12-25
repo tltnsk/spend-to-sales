@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { apiPost, apiPut } from '@/api'
+import { IconUpload } from '@tabler/icons-vue'
+import PreviousUploads from '@/components/PreviousUploads.vue'
 
 // the answer after uploading a file
 interface Upload {
@@ -227,5 +229,8 @@ async function importRows() {
       Imported {{ importedRows }} rows. You can upload another file or
       <RouterLink to="/" class="alert-link">see the dashboard</RouterLink>.
     </p>
+
+    <!-- hidden while a file is being matched, so it loads again after the import -->
+    <PreviousUploads v-if="upload === null || importedRows !== null" />
   </main>
 </template>
