@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AppLogo from '@/components/AppLogo.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -34,7 +35,7 @@ async function submit() {
 
 <template>
   <main class="container container-tight py-6">
-    <h1 class="text-center mb-4">spend-to-sales</h1>
+    <AppLogo :height="60" class="d-block text-center mb-4" />
 
     <div class="card">
       <div class="card-body">

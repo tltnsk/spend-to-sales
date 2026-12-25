@@ -3,6 +3,7 @@ import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ref, watchEffect } from 'vue'
 import { IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUpload, IconUsers } from '@tabler/icons-vue'
+import AppLogo from '@/components/AppLogo.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -31,7 +32,7 @@ function switchTheme() {
     <!-- the bar at the top, only for logged-in users -->
     <header v-if="auth.token" class="navbar navbar-expand">
       <div class="container-xl">
-        <span class="navbar-brand">spend-to-sales</span>
+        <AppLogo :height="30" class="navbar-brand" />
         <!-- on a phone we show only the icons, so everything fits -->
         <nav class="navbar-nav me-auto">
           <RouterLink to="/" class="nav-link px-2" active-class="fw-bold" title="Dashboard">
