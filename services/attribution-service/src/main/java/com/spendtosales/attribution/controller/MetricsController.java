@@ -2,6 +2,7 @@ package com.spendtosales.attribution.controller;
 
 import com.spendtosales.attribution.dto.ChannelMetrics;
 import com.spendtosales.attribution.service.MetricsService;
+import com.spendtosales.attribution.dto.TopCustomer;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,12 @@ public class MetricsController {
     @GetMapping("/channels")
     public ResponseEntity<List<ChannelMetrics>> channels(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(metricsService.channelMetrics(businessId(jwt)));
+    }
+
+    // the customers who paid the most
+    @GetMapping("/customers")
+    public ResponseEntity<List<TopCustomer>> customers(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(metricsService.topCustomers(businessId(jwt)));
     }
 
     // get the business from the token

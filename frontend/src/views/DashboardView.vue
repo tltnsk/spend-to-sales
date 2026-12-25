@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
+import { euro } from '@/euro'
+import TopCustomers from '@/components/TopCustomers.vue'
 
 // one row from GET /api/v1/metrics/channels
 interface ChannelMetrics {
@@ -27,14 +29,6 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-// 400 -> "€400.00"
-function euro(value: number | null) {
-  if (value === null) {
-    return '-'
-  }
-  return value.toLocaleString('en-IE', { style: 'currency', currency: 'EUR' })
-}
 
 // the numbers for the cards above the table
 const totalSpent = computed(() => rows.value.reduce((sum, row) => sum + row.spent, 0))
@@ -156,6 +150,7 @@ function badge(verdict: string) {
           </div>
         </div>
       </div>
+      <TopCustomers />
     </template>
   </main>
 </template>

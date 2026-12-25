@@ -6,6 +6,7 @@ import com.spendtosales.attribution.repository.AdSpendRepository;
 import com.spendtosales.attribution.repository.ChannelRepository;
 import com.spendtosales.attribution.repository.SaleRepository;
 import org.springframework.stereotype.Service;
+import com.spendtosales.attribution.dto.TopCustomer;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,6 +35,11 @@ public class MetricsService {
             result.add(metricsFor(channel));
         }
         return result;
+    }
+
+    // the customers who paid the most
+    public List<TopCustomer> topCustomers(UUID businessId) {
+        return saleRepository.findTopCustomers(businessId);
     }
 
     private ChannelMetrics metricsFor(Channel channel) {

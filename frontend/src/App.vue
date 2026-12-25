@@ -61,5 +61,7 @@ function switchTheme() {
   text-transform: none;
   letter-spacing: normal;
   font-size: 0.875rem;
+  font-weight: 600;
+  color: inherit;
 }
 </style>
