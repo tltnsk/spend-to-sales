@@ -4,6 +4,7 @@ import LoginView from '@/views/LoginView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import UploadView from '@/views/UploadView.vue'
 import RegisterView from '@/views/RegisterView.vue'
+import CustomersView from '@/views/CustomersView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -12,6 +13,7 @@ const router = createRouter({
         { path: '/', component: DashboardView },
         { path: '/upload', component: UploadView },
         { path: '/register', component: RegisterView },
+        { path: '/customers', component: CustomersView },
     ],
 })
 

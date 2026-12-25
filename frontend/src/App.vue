@@ -2,7 +2,7 @@
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ref, watchEffect } from 'vue'
-import { IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUpload } from '@tabler/icons-vue'
+import { IconLayoutDashboard, IconLogout, IconMoon, IconSun, IconUpload, IconUsers } from '@tabler/icons-vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -34,12 +34,16 @@ function switchTheme() {
         <span class="navbar-brand">spend-to-sales</span>
         <!-- on a phone we show only the icons, so everything fits -->
         <nav class="navbar-nav me-auto">
-          <RouterLink to="/" class="nav-link" active-class="fw-bold" title="Dashboard">
-            <IconLayoutDashboard class="icon me-1" />
+          <RouterLink to="/" class="nav-link px-2" active-class="fw-bold" title="Dashboard">
+            <IconLayoutDashboard class="icon me-md-1" />
             <span class="d-none d-md-inline">Dashboard</span>
           </RouterLink>
-          <RouterLink to="/upload" class="nav-link" active-class="fw-bold" title="Upload">
-            <IconUpload class="icon me-1" />
+          <RouterLink to="/customers" class="nav-link px-2" active-class="fw-bold" title="Customers">
+            <IconUsers class="icon me-md-1" />
+            <span class="d-none d-md-inline">Customers</span>
+          </RouterLink>
+          <RouterLink to="/upload" class="nav-link px-2" active-class="fw-bold" title="Upload">
+            <IconUpload class="icon me-md-1" />
             <span class="d-none d-md-inline">Upload</span>
           </RouterLink>
         </nav>
