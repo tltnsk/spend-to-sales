@@ -46,6 +46,17 @@ const bestChannel = computed(() => {
   good.sort((a, b) => b.revenue - b.spent - (a.revenue - a.spent))
   return good[0]?.channel ?? 'None yet'
 })
+// the biggest amount in the chart, its bar is the longest
+const biggest = computed(() => Math.max(...rows.value.flatMap((row) => [row.spent, row.revenue])))
+
+// how long the bar is: 200 out of 400 -> "50%"
+function barWidth(value: number) {
+  if (value <= 0) {
+    return '0%'
+  }
+  return (value / biggest.value) * 100 + '%'
+}
+
 // the color of the verdict
 function badge(verdict: string) {
   if (verdict === 'worth it') {
@@ -94,7 +105,6 @@ function badge(verdict: string) {
           </div>
         </div>
       </div>
-
       <div class="card">
         <div class="table-responsive">
           <table class="table table-vcenter card-table">
@@ -123,6 +133,44 @@ function badge(verdict: string) {
           </table>
         </div>
       </div>
+      <!-- two bars per channel -->
+      <div class="card mt-4">
+        <div class="card-header flex-wrap">
+          <h3 class="card-title me-3">Spent vs. paid</h3>
+          <div class="ms-md-auto">
+            <span class="badge bg-orange me-1"></span>You spent
+            <span class="badge bg-blue ms-3 me-1"></span>Customers paid
+          </div>
+        </div>
+        <div class="card-body">
+          <div v-for="row in rows" :key="row.channel" class="mb-3">
+            <div class="mb-1">{{ row.channel }}</div>
+            <div class="bar-line">
+              <div class="bar bg-orange" :style="{ width: barWidth(row.spent) }"></div>
+              <span>{{ euro(row.spent) }}</span>
+            </div>
+            <div class="bar-line">
+              <div class="bar bg-blue" :style="{ width: barWidth(row.revenue) }"></div>
+              <span>{{ euro(row.revenue) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
   </main>
 </template>
+<style scoped>
+/* one bar with its amount next to it */
+.bar-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 100px; /* space for the amount of the longest bar */
+}
+
+.bar {
+  flex-shrink: 0;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+}
+</style>
