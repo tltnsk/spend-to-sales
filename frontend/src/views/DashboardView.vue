@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
 import { euro } from '@/euro'
 import TopCustomers from '@/components/TopCustomers.vue'
+import { IconCash, IconSpeakerphone, IconTrophy } from '@tabler/icons-vue'
 
 // one row from GET /api/v1/metrics/channels
 interface ChannelMetrics {
@@ -81,21 +82,30 @@ function badge(verdict: string) {
     <template v-else>
       <div class="row row-cards mb-4">
         <div class="col-md-4">
-          <div class="card card-body">
-            <div class="text-secondary">Total spent</div>
-            <div class="h1 mb-0">{{ euro(totalSpent) }}</div>
+          <div class="card card-body flex-row align-items-center">
+            <span class="avatar rounded flex-shrink-0 bg-orange text-white me-3"><IconSpeakerphone class="icon" /></span>
+            <div>
+              <div class="text-secondary">Total spent</div>
+              <div class="h1 mb-0">{{ euro(totalSpent) }}</div>
+            </div>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="card card-body">
-            <div class="text-secondary">Customers paid</div>
-            <div class="h1 mb-0">{{ euro(totalRevenue) }}</div>
+          <div class="card card-body flex-row align-items-center">
+            <span class="avatar rounded flex-shrink-0 bg-blue text-white me-3"><IconCash class="icon" /></span>
+            <div>
+              <div class="text-secondary">Customers paid</div>
+              <div class="h1 mb-0">{{ euro(totalRevenue) }}</div>
+            </div>
           </div>
         </div>
         <div class="col-md-4">
-          <div class="card card-body">
-            <div class="text-secondary">Best channel</div>
-            <div class="h1 mb-0">{{ bestChannel }}</div>
+          <div class="card card-body flex-row align-items-center">
+            <span class="avatar rounded flex-shrink-0 bg-green text-white me-3"><IconTrophy class="icon" /></span>
+            <div>
+              <div class="text-secondary">Best channel</div>
+              <div class="h1 mb-0">{{ bestChannel }}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -132,7 +142,7 @@ function badge(verdict: string) {
         <div class="card-header flex-wrap">
           <h3 class="card-title me-3">Spent vs. paid</h3>
           <div class="ms-md-auto">
-            <span class="badge bg-orange me-1"></span>You spent
+            <span class="badge bg-yellow me-1"></span>You spent
             <span class="badge bg-blue ms-3 me-1"></span>Customers paid
           </div>
         </div>
@@ -140,7 +150,7 @@ function badge(verdict: string) {
           <div v-for="row in rows" :key="row.channel" class="mb-3">
             <div class="mb-1">{{ row.channel }}</div>
             <div class="bar-line">
-              <div class="bar bg-orange" :style="{ width: barWidth(row.spent) }"></div>
+              <div class="bar bg-yellow" :style="{ width: barWidth(row.spent) }"></div>
               <span>{{ euro(row.spent) }}</span>
             </div>
             <div class="bar-line">
