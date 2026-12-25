@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
 import { euro } from '@/euro'
+import ChannelBuyers from '@/components/ChannelBuyers.vue'
 
 // one row from GET /api/v1/customers
 interface Customer {
@@ -115,5 +116,6 @@ function formatDate(value: string | null) {
         </table>
       </div>
     </div>
+    <ChannelBuyers v-if="customers.length > 0" :customers="customers" />
   </main>
 </template>
