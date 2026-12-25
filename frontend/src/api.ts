@@ -25,7 +25,7 @@ async function send(path: string, options: RequestInit) {
     headers.set('Authorization', 'Bearer ' + auth.token)
     const response = await fetch('/api/v1' + path, { ...options, headers })
 
-    // the token expired (after 15 minutes): back to the login page
+    // the token expired (after 8 hours): back to the login page
     if (response.status === 401) {
         auth.logout()
         router.push({ path: '/login', query: { expired: 'true' } })

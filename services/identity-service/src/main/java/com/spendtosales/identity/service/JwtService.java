@@ -5,6 +5,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
+import java.time.Duration;
 
 import java.time.Instant;
 
@@ -20,13 +21,13 @@ public class JwtService {
     {
         Instant now = Instant.now();
 
-        // expires in 900 seconds = 15 mins
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(user.getId().toString())
                 .claim("businessId", user.getBusinessId().toString())
                 .issuedAt(now)
                 .issuer("identity-service")
-                .expiresAt(now.plusSeconds(900))
+                // the user stays logged in for one working day
+                .expiresAt(now.plus(Duration.ofHours(8)))
                 .build();
 
         return jwtEncoder.encode(
