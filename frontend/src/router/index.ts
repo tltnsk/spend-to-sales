@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import LoginView from '@/views/LoginView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import UploadView from '@/views/UploadView.vue'
+import RegisterView from '@/views/RegisterView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -10,13 +11,17 @@ const router = createRouter({
         { path: '/login', component: LoginView },
         { path: '/', component: DashboardView },
         { path: '/upload', component: UploadView },
+        { path: '/register', component: RegisterView },
     ],
 })
 
-// every page except login needs a logged-in user
+// the pages you can open without logging in
+const publicPages = ['/login', '/register']
+
+// every other page needs a logged-in user
 router.beforeEach((to) => {
     const auth = useAuthStore()
-    if (to.path !== '/login' && !auth.token) {
+    if (!publicPages.includes(to.path) && !auth.token) {
         return '/login'
     }
 })

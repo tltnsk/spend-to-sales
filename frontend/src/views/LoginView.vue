@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -44,5 +44,8 @@ async function submit() {
         </form>
       </div>
     </div>
+    <p class="text-center text-secondary mt-3">
+      No account yet? <RouterLink to="/register">Create one</RouterLink>
+    </p>
   </main>
 </template>

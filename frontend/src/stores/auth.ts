@@ -23,10 +23,26 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.setItem('token', data.accessToken)
     }
 
+    // creates the account and logs in right away
+    async function register(businessName: string, fullName: string, email: string, password: string) {
+        const response = await fetch('/api/v1/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ businessName, fullName, email, password }),
+        })
+        if (response.status === 409) {
+            throw new Error('This email already has an account.')
+        }
+        if (!response.ok) {
+            throw new Error('Could not create the account (error ' + response.status + ').')
+        }
+        await login(email, password)
+    }
+
     function logout() {
         token.value = null
         localStorage.removeItem('token')
     }
 
-    return { token, login, logout }
+    return { token, login, register, logout }
 })
