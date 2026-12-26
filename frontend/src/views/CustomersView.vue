@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
 import { euro } from '@/euro'
 import ChannelBuyers from '@/components/ChannelBuyers.vue'
+import WriteMessage from '@/components/WriteMessage.vue'
 
 // one row from GET /api/v1/customers
 interface Customer {
@@ -85,6 +86,8 @@ function formatDate(value: string | null) {
       </div>
 
       <p class="card-body text-secondary mb-0">{{ hint }}</p>
+
+      <WriteMessage v-show="shown.length > 0" :group="selected" />
 
       <p v-if="shown.length === 0" class="card-body mb-0">Nobody in this group.</p>
       <div v-else class="table-responsive">

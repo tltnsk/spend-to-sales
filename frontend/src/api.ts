@@ -10,6 +10,14 @@ export function apiPost(path: string, form?: FormData) {
     return send(path, { method: 'POST', body: form })
 }
 
+export function apiPostJson(path: string, data: object) {
+    return send(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    })
+}
+
 export function apiPut(path: string, data: object) {
     return send(path, {
         method: 'PUT',
