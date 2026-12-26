@@ -27,7 +27,7 @@ public class MessageController {
     @PostMapping
     public ResponseEntity<MessageResponse> create(@Valid @RequestBody MessageRequest request,
                                                   @AuthenticationPrincipal Jwt jwt) {
-        MessageResponse response = messageService.create(businessId(jwt), request.group());
+        MessageResponse response = messageService.create(businessId(jwt), request.group(), request.offer());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

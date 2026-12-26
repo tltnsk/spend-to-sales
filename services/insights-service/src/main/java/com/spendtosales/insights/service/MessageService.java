@@ -21,8 +21,8 @@ public class MessageService {
     }
 
     // write a message for this group and save it
-    public MessageResponse create(UUID businessId, CustomerGroup group) {
-        String text = messageWriter.write(group);
+    public MessageResponse create(UUID businessId, CustomerGroup group, String offer) {
+        String text = messageWriter.write(group, offer);
         GroupMessage message = messageRepository.save(new GroupMessage(businessId, group, text));
         return MessageResponse.from(message);
     }
