@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { apiGet } from '@/api'
 import { euro } from '@/euro'
 import TopCustomers from '@/components/TopCustomers.vue'
-import { IconCash, IconSpeakerphone, IconTrophy } from '@tabler/icons-vue'
+import SummaryCards from '@/components/SummaryCards.vue'
 import ChannelAdvice from '@/components/ChannelAdvice.vue'
 
 // one row from GET /api/v1/metrics/channels
@@ -32,16 +32,6 @@ onMounted(async () => {
   }
 })
 
-// the numbers for the cards above the table
-const totalSpent = computed(() => rows.value.reduce((sum, row) => sum + row.spent, 0))
-const totalRevenue = computed(() => rows.value.reduce((sum, row) => sum + row.revenue, 0))
-
-// the channel that earned the most after paying for the ads
-const bestChannel = computed(() => {
-  const good = rows.value.filter((row) => row.verdict === 'worth it')
-  good.sort((a, b) => b.revenue - b.spent - (a.revenue - a.spent))
-  return good[0]?.channel ?? 'None yet'
-})
 // the biggest amount in the chart, its bar is the longest
 const biggest = computed(() => Math.max(...rows.value.flatMap((row) => [row.spent, row.revenue])))
 
@@ -81,35 +71,7 @@ function badge(verdict: string) {
     </div>
 
     <template v-else>
-      <div class="row row-cards mb-4">
-        <div class="col-md-4">
-          <div class="card card-body flex-row align-items-center">
-            <span class="avatar rounded flex-shrink-0 bg-orange text-white me-3"><IconSpeakerphone class="icon" /></span>
-            <div>
-              <div class="text-secondary">Total spent</div>
-              <div class="h1 mb-0">{{ euro(totalSpent) }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card card-body flex-row align-items-center">
-            <span class="avatar rounded flex-shrink-0 bg-blue text-white me-3"><IconCash class="icon" /></span>
-            <div>
-              <div class="text-secondary">Customers paid</div>
-              <div class="h1 mb-0">{{ euro(totalRevenue) }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card card-body flex-row align-items-center">
-            <span class="avatar rounded flex-shrink-0 bg-green text-white me-3"><IconTrophy class="icon" /></span>
-            <div>
-              <div class="text-secondary">Best channel</div>
-              <div class="h1 mb-0">{{ bestChannel }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SummaryCards :rows="rows" />
       <ChannelAdvice />
       <div class="card">
         <div class="table-responsive">

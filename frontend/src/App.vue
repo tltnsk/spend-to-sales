@@ -35,15 +35,15 @@ function switchTheme() {
         <AppLogo :height="30" class="navbar-brand" />
         <!-- on a phone we show only the icons, so everything fits -->
         <nav class="navbar-nav me-auto">
-          <RouterLink to="/" class="nav-link px-2" active-class="fw-bold" title="Dashboard">
+          <RouterLink to="/" class="nav-link px-2" active-class="text-primary" title="Dashboard">
             <IconLayoutDashboard class="icon me-md-1" />
             <span class="d-none d-md-inline">Dashboard</span>
           </RouterLink>
-          <RouterLink to="/customers" class="nav-link px-2" active-class="fw-bold" title="Customers">
+          <RouterLink to="/customers" class="nav-link px-2" active-class="text-primary" title="Customers">
             <IconUsers class="icon me-md-1" />
             <span class="d-none d-md-inline">Customers</span>
           </RouterLink>
-          <RouterLink to="/upload" class="nav-link px-2" active-class="fw-bold" title="Upload">
+          <RouterLink to="/upload" class="nav-link px-2" active-class="text-primary" title="Upload">
             <IconUpload class="icon me-md-1" />
             <span class="d-none d-md-inline">Upload</span>
           </RouterLink>

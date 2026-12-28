@@ -4,6 +4,7 @@ import com.spendtosales.attribution.entity.Sale;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import com.spendtosales.attribution.dto.TopCustomer;
+import com.spendtosales.attribution.dto.DayAmount;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,4 +42,14 @@ public interface SaleRepository extends JpaRepository<Sale, UUID> {
             limit 10
             """)
     List<TopCustomer> findTopCustomers(UUID businessId);
+
+    // how much the customers who came from a channel paid on each day
+    @Query("""
+            select new com.spendtosales.attribution.dto.DayAmount(s.saleDate, sum(s.amount))
+            from Sale s
+            join Customer c on s.customerId = c.id
+            where c.businessId = :businessId and c.firstChannelId is not null
+            group by s.saleDate
+            """)
+    List<DayAmount> sumPerDay(UUID businessId);
 }

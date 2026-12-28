@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import '@tabler/core/dist/css/tabler.min.css'
+import '@tabler/core/dist/css/tabler-themes.min.css'
 
 import App from './App.vue'
 import router from './router'
