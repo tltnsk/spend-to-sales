@@ -5,6 +5,7 @@ import { apiGet } from '@/api'
 import { euro } from '@/euro'
 import TopCustomers from '@/components/TopCustomers.vue'
 import { IconCash, IconSpeakerphone, IconTrophy } from '@tabler/icons-vue'
+import ChannelAdvice from '@/components/ChannelAdvice.vue'
 
 // one row from GET /api/v1/metrics/channels
 interface ChannelMetrics {
@@ -109,6 +110,7 @@ function badge(verdict: string) {
           </div>
         </div>
       </div>
+      <ChannelAdvice />
       <div class="card">
         <div class="table-responsive">
           <table class="table table-vcenter card-table">

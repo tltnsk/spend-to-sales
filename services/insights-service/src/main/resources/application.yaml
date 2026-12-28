@@ -22,3 +22,5 @@ groq:
   url: https://api.groq.com/openai/v1
   model: openai/gpt-oss-120b
   api-key: ${GROQ_API_KEY}
+attribution:
+  url: http://localhost:8083
